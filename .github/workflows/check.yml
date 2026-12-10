@@ -20,6 +20,8 @@ jobs:
           diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
           python tools/gen_nowplaying.py /tmp/NowPlaying.ini
           diff <(tr -d '\r' < /tmp/NowPlaying.ini) <(tr -d '\r' < Skins/MascotClock/NowPlaying/NowPlaying.ini)
+      - name: Bridge compiles (it needs Windows to import, so at least catch syntax errors)
+        run: python -m py_compile Skins/MascotClock/@Resources/NowPlaying/*.py tools/*.py
       - name: Unit tests
         run: |
           python tools/test_sites.py

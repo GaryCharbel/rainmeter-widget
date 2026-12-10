@@ -5,9 +5,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent
                        / "Skins" / "MascotClock" / "@Resources" / "NowPlaying"))
 from npdata import SLOTS, build, thumb_name  # noqa: E402
 
-# the same pattern NowPlaying.ini uses
+# the same pattern NowPlaying.ini uses. The skin's (?siU) = case-insensitive + DOTALL + ungreedy;
+# Python has no global ungreedy flag, so this mirrors the other two.
 ROW = r"(.*)\|(.*)\|(.*)\|(.*)\|(.*)\|"
-SKIN_RE = re.compile(r"^(.*)\|\r?\n" + r"\r?\n".join([ROW] * SLOTS))
+SKIN_RE = re.compile(r"^(.*)\|\r?\n" + r"\r?\n".join([ROW] * SLOTS), re.S | re.I)
 
 
 def e(status, source, title, artist="", thumb=""):
@@ -69,6 +70,10 @@ class ThumbName(unittest.TestCase):
         self.assertEqual(a, thumb_name(("Spotify.exe", "Song", "Artist")))
         self.assertNotEqual(a, thumb_name(("Spotify.exe", "Other", "Artist")))
         self.assertTrue(a.startswith("thumb") and a.endswith(".img"))
+
+    def test_new_art_for_same_track_gets_new_name(self):
+        key = ("Chrome", "Video", "Channel")
+        self.assertNotEqual(thumb_name(key, 1), thumb_name(key, 2))
 
 
 if __name__ == "__main__":
