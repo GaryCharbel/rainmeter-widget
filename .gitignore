@@ -4,3 +4,5 @@ __pycache__/
 # runtime output of the now-playing bridge
 Skins/MascotClock/@Resources/NowPlaying/np.txt*
 Skins/MascotClock/@Resources/NowPlaying/thumb*.img
+Skins/MascotClock/@Resources/NowPlaying/cmd.ini
+Skins/MascotClock/@Resources/NowPlaying/bridge.log
