@@ -22,6 +22,11 @@ jobs:
           diff <(tr -d '\r' < /tmp/NowPlaying.ini) <(tr -d '\r' < Skins/MascotClock/NowPlaying/NowPlaying.ini)
       - name: Bridge compiles (it needs Windows to import, so at least catch syntax errors)
         run: python -m py_compile Skins/MascotClock/@Resources/NowPlaying/*.py tools/*.py
+      - name: Every skin includes the shared lock
+        run: |
+          for f in Skins/MascotClock/Clock.ini Skins/MascotClock/NowPlaying/NowPlaying.ini Skins/MascotClock/Visualizer/Visualizer.ini; do
+            grep -q '@Include2=#@#Lock.inc' "$f" || { echo "::error::$f does not include Lock.inc"; exit 1; }
+          done
       - name: Unit tests
         run: |
           python tools/test_sites.py
