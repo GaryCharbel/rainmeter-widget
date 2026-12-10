@@ -1,6 +1,6 @@
 """Build dist/MascotClock_<version>.rmskin from Skins/MascotClock.
 
-An .rmskin is a plain zip (RMSKIN.ini + Skins/...) followed by an 16-byte footer:
+An .rmskin is a plain zip (RMSKIN.ini + Skins/...) followed by a 16-byte footer:
 the zip length as a little-endian uint64 and the marker b"\\x00RMSKIN\\x00".
 Rainmeter's SkinInstaller refuses files without that footer.
 
@@ -21,7 +21,7 @@ def ignored(p: pathlib.Path) -> bool:
 
 
 def main() -> None:
-    version = (sys.argv[1] if len(sys.argv) > 1 else "0.0.0").lstrip("v")
+    version = (sys.argv[1] if len(sys.argv) > 1 else "0.0.0").removeprefix("v")
     rmskin_ini = (ROOT / "packaging" / "RMSKIN.ini").read_text(encoding="utf-8")
     rmskin_ini = rmskin_ini.replace("{{VERSION}}", version)
 
