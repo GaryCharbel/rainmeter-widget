@@ -71,9 +71,9 @@ UpdateRate=3
 CodePage=65001
 DynamicVariables=1
 RegExp=(?siU)^(.*)\|(.*)\|(.*)\|(.*)\|\r?\n""" + r"\r?\n".join([ROW] * SLOTS) + r"""
-FinishAction=[!SetVariable Tick0 [mTick]][!UpdateMeasureGroup NPChild][!UpdateMeterGroup NP][!Redraw]
+FinishAction=[!UpdateMeasureGroup NPChild][!UpdateMeterGroup NP][!Redraw]
 
-; counts skin updates; between readings the bar advances by (mTick - Tick0) * Rate seconds
+; counts skin updates; between new positions the bar advances by (mTick - Tick0) * Rate seconds
 [mTick]
 Measure=Calc
 Formula=mTick+1
@@ -214,6 +214,10 @@ Substitute="^$":"blank.png"
 
 {m("Pos", 5)}RegExpSubstitute=1
 Substitute="^$":"0"
+; a new position from the bridge restarts the bar's glide from here (reads with no new data
+; must not, or the bar would jump back)
+OnChangeAction=[!SetVariable Tick0 [mTick]]
+DynamicVariables=1
 
 {m("Dur", 6)}RegExpSubstitute=1
 Substitute="^$":"0"
