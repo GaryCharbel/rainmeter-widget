@@ -7,7 +7,9 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from menu_keys import MENU_KEYS  # noqa: E402
 
-out = sys.argv[1]
+# --lite: no now-playing bridge in the Lite package, so no cover tint (fixed violet / lavender)
+LITE = "--lite" in sys.argv
+out = [a for a in sys.argv[1:] if not a.startswith("--")][0]
 BANDS = 20             # -> 40 columns
 ROWS = 8
 BW, BH = 12, 8         # block size (px)
@@ -54,6 +56,10 @@ lines = [
     "FFTSize=2048", "FFTOverlap=1536", "FFTAttack=10", "FFTDecay=260",
     f"Bands={BANDS}", "FreqMin=40", "FreqMax=14000", "Sensitivity=55", "",
 ]
+if LITE:  # drop the np.txt reader and the tint switching; #Low# / #High# keep their defaults
+    start = lines.index("[mNP]")
+    end = lines.index("UpdateDivider=15", start) + 2
+    del lines[start:end]
 for i in range(BANDS):
     lines += [f"[mB{i}]", "Measure=Plugin", "Plugin=AudioLevel", "Parent=mAudio",
               "Type=Band", f"BandIdx={i}", ""]
