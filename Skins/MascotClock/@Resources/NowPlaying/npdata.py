@@ -18,10 +18,11 @@ def clean(s) -> str:
     return " ".join(str(s or "").replace("|", " ").split())
 
 
-def thumb_name(key) -> str:
-    """Stable per-track file name; a new track means a new name, which busts Rainmeter's image cache."""
+def thumb_name(key, version: int = 0) -> str:
+    """Per-track cover file name. A new track, or new art for the same track (version), gets a
+    new name, which busts Rainmeter's image cache."""
     digest = hashlib.sha1("\x1f".join(map(str, key)).encode("utf-8")).hexdigest()[:10]
-    return f"thumb_{digest}.img"
+    return f"thumb_{digest}_{version}.img"
 
 
 def order(entries):
