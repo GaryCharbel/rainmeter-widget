@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8F7BE0"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#FF3B3B"/>
+    </marker>
+    <style>
+      .t{fill:#ECE6FF;font-size:16px;font-weight:700}
+      .s{fill:#BBAAF5;font-size:13px}
+      .k{fill:#8F7BE0;font-size:12px;font-weight:700;letter-spacing:2px}
+      .box{fill:#140C2C;stroke:#3A2A6B;stroke-width:1.5}
+      .hot{fill:#1B1038;stroke:#8F7BE0;stroke-width:1.5}
+      .ln{stroke:#8F7BE0;stroke-width:2;fill:none}
+    </style>
+  </defs>
+
+  <rect width="1200" height="640" rx="18" fill="#0A0622"/>
+
+  <!-- column headings -->
+  <text class="k" x="40"  y="52">WINDOWS</text>
+  <text class="k" x="430" y="52">BRIDGES</text>
+  <text class="k" x="830" y="52">RAINMETER SKINS</text>
+
+  <!-- row 1: time -->
+  <rect class="box" x="40" y="80" width="300" height="96" rx="12"/>
+  <text class="t" x="62" y="114">System clock</text>
+  <text class="s" x="62" y="140">local time + date</text>
+  <rect class="box" x="430" y="80" width="320" height="96" rx="12"/>
+  <text class="t" x="452" y="114">Time measures</text>
+  <text class="s" x="452" y="140">%H:%M:%S and %A %d %B %Y,</text>
+  <text class="s" x="452" y="160">refreshed every 1 s</text>
+  <rect class="hot" x="830" y="80" width="330" height="96" rx="12"/>
+  <text class="t" x="852" y="114">Clock.ini</text>
+  <text class="s" x="852" y="140">Silkscreen pixel type, 24 h,</text>
+  <text class="s" x="852" y="160">seconds in eye red</text>
+  <path class="ln" d="M340,128 H424" marker-end="url(#a)"/>
+  <path class="ln" d="M750,128 H824" marker-end="url(#a)"/>
+
+  <!-- row 2: audio -->
+  <rect class="box" x="40" y="220" width="300" height="96" rx="12"/>
+  <text class="t" x="62" y="254">Default audio output</text>
+  <text class="s" x="62" y="280">WASAPI loopback, whatever</text>
+  <text class="s" x="62" y="300">is playing on the PC</text>
+  <rect class="box" x="430" y="220" width="320" height="96" rx="12"/>
+  <text class="t" x="452" y="254">AudioLevel plugin</text>
+  <text class="s" x="452" y="280">FFT 2048 → 20 bands, 40 Hz–14 kHz</text>
+  <text class="s" x="452" y="300">attack 10 ms, decay 260 ms</text>
+  <rect class="hot" x="830" y="220" width="330" height="96" rx="12"/>
+  <text class="t" x="852" y="254">Visualizer.ini</text>
+  <text class="s" x="852" y="280">40 columns × 8 blocks, mirrored,</text>
+  <text class="s" x="852" y="300">bass in the center, 30 fps</text>
+  <path class="ln" d="M340,268 H424" marker-end="url(#a)"/>
+  <path class="ln" d="M750,268 H824" marker-end="url(#a)"/>
+
+  <!-- row 3: media session -->
+  <rect class="box" x="40" y="360" width="300" height="120" rx="12"/>
+  <text class="t" x="62" y="394">Media session (GSMTC)</text>
+  <text class="s" x="62" y="420">Spotify, YouTube in Chrome /</text>
+  <text class="s" x="62" y="440">Edge / Firefox, any app that</text>
+  <text class="s" x="62" y="460">shows in the volume flyout</text>
+  <rect class="box" x="430" y="360" width="320" height="120" rx="12"/>
+  <text class="t" x="452" y="394">nowplaying.py  (pythonw)</text>
+  <text class="s" x="452" y="420">polls every 1 s, writes</text>
+  <text class="s" x="452" y="440">np.txt  status|SOURCE|title|artist|thumb</text>
+  <text class="s" x="452" y="460">+ thumb0/thumb1.img (alternating)</text>
+  <rect class="hot" x="830" y="360" width="330" height="120" rx="12"/>
+  <text class="t" x="852" y="394">NowPlaying.ini</text>
+  <text class="s" x="852" y="420">WebParser reads np.txt (file://),</text>
+  <text class="s" x="852" y="440">cover + source + title + artist,</text>
+  <text class="s" x="852" y="460">hides itself when nothing plays</text>
+  <path class="ln" d="M340,420 H424" marker-end="url(#a)"/>
+  <path class="ln" d="M750,420 H824" marker-end="url(#a)"/>
+  <!-- RunCommand launches the bridge -->
+  <path d="M995,480 V520 H590 V486" stroke="#FF3B3B" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#r)"/>
+  <text x="640" y="542" fill="#FF8A8A" font-size="12">RunCommand starts it hidden on load · single instance (mutex) · exits when Rainmeter closes</text>
+
+  <!-- shared -->
+  <rect class="box" x="40" y="560" width="1120" height="56" rx="12"/>
+  <text class="t" x="62" y="594">@Resources</text>
+  <text class="s" x="180" y="594">Settings.inc (PythonW path, FirstRun) · Fonts/Silkscreen (OFL) · NowPlaying/ bridge · first run: Clock centers itself and loads + stacks the other two skins</text>
+</svg>
