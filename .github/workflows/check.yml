@@ -36,5 +36,7 @@ jobs:
           python tools/test_sites.py
           python tools/test_npdata.py
           python tools/test_clock.py
-      - name: Package builds
-        run: python tools/build_rmskin.py 0.0.0-ci && python -c "import zipfile,glob; f=glob.glob('dist/*.rmskin')[0]; d=open(f,'rb').read(); assert d.endswith(b'\x00RMSKIN\x00'); print('ok', len(d))"
+      - name: Packages build and check out (full, lite, standalone, checksums)
+        run: |
+          python tools/build_rmskin.py 0.0.0-ci
+          python tools/test_packages.py
