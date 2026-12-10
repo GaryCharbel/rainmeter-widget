@@ -56,8 +56,15 @@ class ClockPatterns(unittest.TestCase):
                 if m:
                     self.assertEqual(m.group(0), t[-3:], f"{setting} styled {m.group(0)!r} in {t!r}")
 
+    def test_12_hour_without_am_pm_text_keeps_red_seconds(self):
+        # many European locales have no AM/PM designator: "%p" is empty, leaving a trailing space
+        t = "9:41:07 "
+        self.assertIn(":07", styled(t, "Color | #Eye#"))
+        self.assertEqual([m for m in styled(t, "Size | 40") if m], [])
+
     def test_12_hour_seconds_red_and_suffix_small(self):
-        for t, suffix in (("9:41:07 PM", "PM"), ("10:31:28 nachm.", "nachm."), ("8:00:00 AM", "AM")):
+        for t, suffix in (("9:41:07 PM", "PM"), ("10:31:28 nachm.", "nachm."), ("8:00:00 AM", "AM"),
+                          ("9:41:07 p. m.", "p. m.")):
             self.assertIn(":" + t.split(":")[2][:2], styled(t, "Color | #Eye#"))
             self.assertIn(suffix, styled(t, "Size | 40"))
             for setting, pattern in PATTERNS.values():
