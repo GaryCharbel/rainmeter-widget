@@ -13,13 +13,6 @@ A pixel-type desktop clock for [Rainmeter](https://www.rainmeter.net/) with a **
 
 <p align="center"><b><a href="https://github.com/GaryCharbel/rainmeter-widget/releases/latest">⬇ Download the latest .rmskin</a></b> · double-click to install · <a href="#install">install guide</a></p>
 
-## What's new
-
-- **v1.3.1**: fixes the 24-hour clock showing small, lavender digits in v1.3.0, and adds a regression test for it. [Notes](docs/release-notes/v1.3.1.md).
-- **v1.3.0**: playback buttons, progress bar, cover-tinted visualizer, settings panel, 12-hour clock, one-click setup, stale-track hiding. [Full notes](docs/release-notes/v1.3.0.md).
-
-All versions: [Releases](https://github.com/GaryCharbel/rainmeter-widget/releases).
-
 It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, where it sits in the empty space between the character and the glowing circle. It works on any monitor and any wallpaper.
 
 <p align="center">
@@ -33,6 +26,13 @@ It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, 
   <br>
   <img src="docs/img/settings-panel.png" alt="The settings panel: pixel switches for lock, 24-hour clock, now playing, visualizer and cover tint, plus re-center and edit-file buttons, each with an ! info badge" width="300">
 </p>
+
+## What's new
+
+- **v1.3.1**: fixes the 24-hour clock showing small, lavender digits in v1.3.0, and adds a regression test for it. [Notes](docs/release-notes/v1.3.1.md).
+- **v1.3.0**: playback buttons, progress bar, cover-tinted visualizer, settings panel, 12-hour clock, one-click setup, stale-track hiding. [Full notes](docs/release-notes/v1.3.0.md).
+
+All versions: [Releases](https://github.com/GaryCharbel/rainmeter-widget/releases).
 
 ## What it does
 
