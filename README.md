@@ -29,8 +29,9 @@ It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, 
    On first load the clock centers itself on your main screen and loads the other two parts under it.
 3. For the now-playing card, install [Python 3.10+](https://www.python.org/downloads/) and its Windows media bindings:
    ```powershell
-   pip install -r "$env:USERPROFILE\Documents\Rainmeter\Skins\MascotClock\@Resources\NowPlaying\requirements.txt"
+   pip install -r "<your Skins folder>\MascotClock\@Resources\NowPlaying\requirements.txt"
    ```
+   The Skins folder is usually `Documents\Rainmeter\Skins`. Rainmeter → Manage → *Open folder* shows yours.
    If `pythonw.exe` isn't on your PATH, put its full path in `@Resources\Settings.inc` (`PythonW=`).
 
 To move a part, drag it. Rainmeter remembers where you leave it.
@@ -65,13 +66,14 @@ sequenceDiagram
 
 Details that matter:
 - **The cover file name alternates** between `thumb0` and `thumb1`, because Rainmeter caches images by path. A new file name forces the new cover to load.
-- **`np.txt` is written to a temp file and then renamed over the old one**, so the skin never reads a half-written line.
+- **`np.txt` is written to a temp file and then renamed over the old one**, so the skin never reads a half-written line. If Rainmeter has the file open at that moment, the rename is retried.
+- **A cover that arrives late is retried** for about 10 seconds, because apps often publish the title before the art.
 - **Source detection:** the session's app id names the program. Spotify reports itself; browsers don't say which site is playing, so a browser source is labeled `YOUTUBE`, which is by far the common case.
 - **Why Python and not PowerShell?** Windows PowerShell 5.1 can read the track title through WinRT, but it can't project the thumbnail stream's interfaces, so the cover always came back empty. The Python `winrt` bindings handle it cleanly.
 
 ### Visualizer: sound → pixel blocks
 
-Rainmeter's built-in **AudioLevel** plugin captures the default output device and runs an FFT (2048 samples, 40 Hz to 14 kHz) into 20 bands. Each band drives two mirrored columns of 8 blocks: a block lights up when `band × 8 > row`. Blocks are fully transparent at rest, so nothing shows when the PC is silent. The lower rows are violet, the next ones lavender, and the top row red.
+Rainmeter's built-in **AudioLevel** plugin captures the default output device and runs an FFT (2048 samples, 40 Hz to 14 kHz) into 20 bands. Each band drives two mirrored columns of 8 blocks: a block lights up when `band × 8 > row + 0.15` (the small margin keeps the bottom row from flickering when the sound is nearly silent). Blocks are fully transparent at rest, so nothing shows when the PC is silent. The lower rows are violet, the next ones lavender, and the top row red.
 
 `Visualizer.ini` is about 1,000 lines of repeated shapes, so it's **generated**: edit `tools/gen_visualizer.py` and regenerate. CI fails if the two drift apart.
 
@@ -86,7 +88,7 @@ Rainmeter's built-in **AudioLevel** plugin captures the default output device an
 
 | Setting | Where |
 |---|---|
-| Python path for the bridge | `@Resources\Settings.inc` → `PythonW` |
+| Python path for the bridge | `@Resources\Settings.inc` → `PythonW` (kept when you reinstall or upgrade) |
 | Re-run first-time placement | `@Resources\Settings.inc` → `FirstRun=1`, then refresh the clock |
 | Colors, font | `[Variables]` at the top of each `.ini` |
 | Visualizer size, bands, blocks, colors | `tools/gen_visualizer.py` (then regenerate) |
