@@ -1,7 +1,7 @@
 name: check
 
 # Runs on every pull request: the generated skins must match their generators, every skin must
-# carry the shared menu, the tests must pass and the package must build.
+# carry the shared menu, the tests must pass, and all three packages must build and check out.
 on:
   pull_request:
   push:
@@ -15,27 +15,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Generated skins match their generators
-        run: |
-          for g in visualizer:Visualizer/Visualizer.ini nowplaying:NowPlaying/NowPlaying.ini settings:Settings/Settings.ini; do
-            name="${g%%:*}"; skin="Skins/MascotClock/${g#*:}"
-            python "tools/gen_${name}.py" "/tmp/${name}.ini" > /dev/null
-            diff <(tr -d '\r' < "/tmp/${name}.ini") <(tr -d '\r' < "$skin") || { echo "::error::$skin is out of date: run tools/gen_${name}.py"; exit 1; }
-          done
-      - name: Bridge compiles (it needs Windows to import, so at least catch syntax errors)
-        run: python -m py_compile Skins/MascotClock/@Resources/NowPlaying/*.py tools/*.py
-      - name: Every skin carries the shared menu and includes Menu.inc
-        run: |
-          python tools/menu_keys.py
-          for f in Skins/MascotClock/Clock.ini Skins/MascotClock/NowPlaying/NowPlaying.ini Skins/MascotClock/Visualizer/Visualizer.ini; do
-            grep -q '@Include2=#@#Menu.inc' "$f" || { echo "::error::$f does not include Menu.inc"; exit 1; }
-          done
-      - name: Unit tests
-        run: |
-          pip install --quiet Pillow
-          python tools/test_sites.py
-          python tools/test_npdata.py
-          python tools/test_clock.py
+      - name: Skins, menu, compile and unit tests (tools/ci_checks.sh)
+        run: bash tools/ci_checks.sh
       - name: Packages build and check out (full, lite, standalone, checksums)
         run: |
           python tools/build_rmskin.py 0.0.0-ci
