@@ -21,9 +21,14 @@ def package(kind):
     return files[0], zipfile.ZipFile(io.BytesIO(data[:n]))
 
 
-def settings(z):
-    text = z.read(SKIN + "@Resources/Settings.inc").decode("utf-8-sig")
+def ini_vars(z, name):
+    text = z.read(SKIN + "@Resources/" + name).decode("utf-8-sig")
     return dict(l.split("=", 1) for l in text.splitlines() if "=" in l and not l.lstrip().startswith(";"))
+
+
+def package_vars(z):
+    p = ini_vars(z, "Package.inc")
+    return p["Edition"], p["HasNowPlaying"], p["PythonRun"]
 
 
 class Packages(unittest.TestCase):
@@ -38,20 +43,26 @@ class Packages(unittest.TestCase):
                              f"{kind} contains runtime files")
             self.assertLessEqual(max(map(len, names)), MAX_PATH_IN_PACKAGE, f"{kind} has a path that is too long")
 
+    def test_settings_inc_is_identical_in_every_edition(self):
+        # Settings.inc is kept on upgrade (VariableFiles), so anything edition-specific must live
+        # in Package.inc instead, or switching packages would keep the old edition's values
+        raw = {k: package(k)[1].read(SKIN + "@Resources/Settings.inc") for k in ("full", "lite", "standalone")}
+        self.assertEqual(len(set(raw.values())), 1, "Settings.inc differs between packages")
+        self.assertEqual(ini_vars(package("full")[1], "Settings.inc")["PythonW"], "pythonw.exe")
+
     def test_full(self):
         _, z = package("full")
         names = z.namelist()
         self.assertIn(SKIN + "NowPlaying/NowPlaying.ini", names)
         self.assertIn(SKIN + "@Resources/NowPlaying/nowplaying.py", names)
         self.assertFalse([x for x in names if "/@Resources/Python/" in x])
-        self.assertEqual(settings(z)["PythonW"], "pythonw.exe")
+        self.assertEqual(package_vars(z), ("full", "1", "#PythonW#"))
 
     def test_lite_has_no_now_playing(self):
         _, z = package("lite")
         names = z.namelist()
         self.assertFalse([x for x in names if "NowPlaying" in x or "/@Resources/Python/" in x])
-        s = settings(z)
-        self.assertEqual((s["ShowNowPlaying"], s["CoverTint"]), ("0", "0"))
+        self.assertEqual(package_vars(z)[:2], ("lite", "0"))
         self.assertNotIn("np.txt", z.read(SKIN + "Visualizer/Visualizer.ini").decode("utf-8-sig"))
         panel = z.read(SKIN + "Settings/Settings.ini").decode("utf-8-sig")
         self.assertNotIn("ShowNowPlayingSwitch", panel)
@@ -68,8 +79,12 @@ class Packages(unittest.TestCase):
         self.assertIn("import", pth)
         for pkg in ("winrt/windows/media/control", "PIL/"):
             self.assertTrue(any(x.startswith(py + "Lib/site-packages/" + pkg) for x in names), f"{pkg} not bundled")
-        self.assertGreaterEqual(len([x for x in names if x.startswith(py + "licenses/")]), 7, "package licences missing")
-        self.assertEqual(settings(z)["PythonW"], "#@#Python\\pythonw.exe")
+        lock = (DIST.parent / "packaging" / "standalone-requirements.txt").read_text(encoding="utf-8")
+        locked = [l.split("==")[0].replace("-", "_") for l in lock.splitlines() if "==" in l]
+        licences = [x.rsplit("/", 1)[1].lower() for x in names if x.startswith(py + "licenses/")]
+        for pkg in locked:
+            self.assertTrue(any(l.startswith(pkg + "-") for l in licences), f"no licence bundled for {pkg}")
+        self.assertEqual(package_vars(z), ("standalone", "1", "#@#Python\\pythonw.exe"))
 
     def test_checksums_match(self):
         sums = (DIST / "SHA256SUMS.txt").read_text(encoding="utf-8").split("\n")
