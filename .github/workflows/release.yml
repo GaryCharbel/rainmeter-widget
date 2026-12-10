@@ -1,6 +1,8 @@
 name: release
 
-# Push a tag like v1.2.0 -> builds the .rmskin and publishes a GitHub release with it attached.
+# Manual fallback: pushing a tag like v1.2.0 by hand (or running it from the Actions tab) builds
+# the three packages + SHA256SUMS.txt and publishes a release. Normal releases come from
+# release-please.yml; its tags are created with GITHUB_TOKEN, which never triggers this workflow.
 on:
   push:
     tags: ["v*"]
@@ -44,8 +46,7 @@ jobs:
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::tag '$TAG' is not a version like v1.2.3"; exit 1
           fi
-          python tools/build_rmskin.py "$TAG"
-          echo "file=$(ls dist/*.rmskin)" >> "$GITHUB_OUTPUT"
+          python tools/build_rmskin.py "$TAG"     # full, lite, standalone + SHA256SUMS.txt
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
@@ -54,10 +55,11 @@ jobs:
           TAG: ${{ steps.build.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${{ steps.build.outputs.file }}" --clobber
+            gh release upload "$TAG" dist/*.rmskin dist/SHA256SUMS.txt --clobber
           else
             NOTES="docs/release-notes/$TAG.md"
-            if [ -f "$NOTES" ]; then NOTES_ARGS=(--notes-file "$NOTES"); else NOTES_ARGS=(--generate-notes); fi
-            gh release create "$TAG" "${{ steps.build.outputs.file }}" \
-              --title "MascotClock $TAG" "${NOTES_ARGS[@]}"
+            if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else echo "Release $TAG" > notes.md; fi
+            cat docs/release-notes/downloads.md >> notes.md
+            gh release create "$TAG" dist/*.rmskin dist/SHA256SUMS.txt \
+              --title "MascotClock $TAG" --notes-file notes.md
           fi
