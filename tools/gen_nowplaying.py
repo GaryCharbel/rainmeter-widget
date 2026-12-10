@@ -21,6 +21,7 @@ SkinHeight=90
 LocalFont=#@#Fonts\Silkscreen-Bold.ttf
 LocalFont2=#@#Fonts\Silkscreen-Regular.ttf
 OnRefreshAction=[!CommandMeasure mRun "Run"]
+@Include2=#@#Lock.inc
 
 [Metadata]
 Name=Mascot Now Playing
