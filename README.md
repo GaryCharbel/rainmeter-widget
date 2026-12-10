@@ -81,9 +81,9 @@ sequenceDiagram
         P->>R: if anything changed (or every 2 s as a heartbeat), atomically replace np.txt
         R->>R: WebParser (file://) → regex → 3 slots → 1 row or 2-3 columns
     end
-    R->>P: button click → cmd.ini "Do=<slot> toggle|next|previous" (checked every 0.1 s)
-    P->>W: try_toggle_play_pause / skip on that session
-    Note over P: first run installs its own packages; exits when Rainmeter closes
+    R->>P: button click writes Do=slot action into cmd.ini (checked every 0.1 s)
+    P->>W: play-pause, next or previous on that session
+    Note over P: First run installs its own packages. Exits when Rainmeter closes.
 ```
 
 Details that matter:
