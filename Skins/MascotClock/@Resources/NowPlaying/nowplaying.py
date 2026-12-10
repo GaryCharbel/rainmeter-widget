@@ -90,21 +90,28 @@ def ensure_dependencies() -> bool:
     if not in_venv:
         cmd.append("--user")
     log("missing packages, running: " + " ".join(cmd))
+    pip_log = os.path.join(DIR, "pip.log")
     try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, creationflags=NO_WINDOW)
+        # pip's output goes to a file: an unread pipe fills up (~4 KB) and would freeze pip
+        with open(pip_log, "w", encoding="utf-8") as out_file:
+            proc = subprocess.Popen(cmd, stdout=out_file, stderr=subprocess.STDOUT,
+                                    creationflags=NO_WINDOW)
+            started = time.time()
+            while proc.poll() is None:
+                say("setup", "Setting up media support...", "One-time install, about a minute")
+                if time.time() - started > 600:
+                    proc.kill()
+                    log("pip timed out after 10 minutes")
+                    return False
+                time.sleep(1)
     except OSError as e:
         log(f"could not start pip: {e}")
         return False
-    started = time.time()
-    while proc.poll() is None:
-        say("setup", "Setting up media support...", "One-time install, about a minute")
-        if time.time() - started > 600:
-            proc.kill()
-            log("pip timed out after 10 minutes")
-            return False
-        time.sleep(1)
-    out = proc.stdout.read() if proc.stdout else ""
+    try:
+        out = open(pip_log, encoding="utf-8", errors="replace").read()
+        os.remove(pip_log)
+    except OSError:
+        out = ""
     log(f"pip exited {proc.returncode}\n{out}")
     if proc.returncode != 0:
         return False
@@ -113,13 +120,21 @@ def ensure_dependencies() -> bool:
     return _deps_ok()
 
 
-def hold_error():
-    """Keep the error on the card (with a heartbeat) until Rainmeter closes."""
+def hold_error() -> bool:
+    """Keep the error on the card (with a heartbeat) and retry setup every 5 minutes, in case
+    the failure was temporary (no internet). True once setup succeeds; False when Rainmeter closes."""
     log("setup failed; fix: " + f'"{sys.executable}" -m pip install -r "{REQ}"')
+    next_check, next_retry = time.time() + 10, time.time() + 300
     while True:
         say("error", "Media setup failed - see bridge.log", "@Resources\\NowPlaying\\bridge.log")
-        if not rainmeter_running():
-            return
+        if time.time() >= next_check:
+            if not rainmeter_running():
+                return False
+            next_check = time.time() + 10
+        if time.time() >= next_retry:
+            if ensure_dependencies():
+                return True
+            next_retry = time.time() + 300
         time.sleep(HEARTBEAT)
 
 
@@ -160,14 +175,29 @@ def label(app_id: str, title: str = "", artist: str = "") -> str:
 EMPTY_COMMAND = "[Command]\r\nDo=\r\n"
 
 
+_TASKS = set()
+
+
 def reset_commands():
-    """(Re)create cmd.ini with no pending command. UTF-16 with BOM, which Rainmeter keeps
-    when it writes into the file."""
+    """(Re)create cmd.ini with no pending command, atomically (temp file + rename) so Rainmeter
+    never sees it empty. UTF-16 with BOM, which Rainmeter keeps when it writes into the file."""
+    tmp = CMD + ".tmp"
     try:
-        with open(CMD, "w", encoding="utf-16", newline="") as f:
+        with open(tmp, "w", encoding="utf-16", newline="") as f:
             f.write(EMPTY_COMMAND)
+        os.replace(tmp, CMD)
     except OSError:
         pass
+
+
+def clear_command(seen: bytes):
+    """Clear Do= only if cmd.ini still holds the command just read. If Rainmeter wrote a new one
+    meanwhile (fast scrolling), leave it for the next tick instead of losing it."""
+    try:
+        if open(CMD, "rb").read() == seen:
+            reset_commands()
+    except OSError:
+        reset_commands()
 
 
 def parse_command(raw: bytes) -> str:
@@ -257,11 +287,17 @@ class Bridge:
             tl = s.get_timeline_properties()
             dur = (tl.end_time - tl.start_time).total_seconds()
             pos = (tl.position - tl.start_time).total_seconds()
-            if playing and tl.last_updated_time and tl.last_updated_time.year > 2000:
+            updated = tl.last_updated_time
+            if playing and updated and updated.year > 2000:
+                if updated.tzinfo is None:  # some binding versions hand back a naive UTC time
+                    updated = updated.replace(tzinfo=datetime.timezone.utc)
                 now = datetime.datetime.now(datetime.timezone.utc)
-                pos += max(0.0, (now - tl.last_updated_time).total_seconds())
+                pos += max(0.0, (now - updated).total_seconds())
             return pos, dur
-        except Exception:
+        except Exception as e:
+            if not getattr(self, "_timeline_logged", False):
+                self._timeline_logged = True
+                log(f"no timeline for a session (progress bar hidden): {e!r}")
             return 0, 0
 
     async def read_session(self, s):
@@ -313,7 +349,7 @@ class Bridge:
         tint = self.covers.get(shown_now[0]["key"], {}).get("tint", DEFAULT_TINT) if shown_now else DEFAULT_TINT
         text, shown = build(entries, beat(), tint)
         stale = time.time() - self.last_write >= HEARTBEAT
-        if text != self.last_text or stale:
+        if not ONCE and (text != self.last_text or stale):  # --once only prints; never races the live file
             try:
                 write(text)
                 self.last_text, self.last_write = text, time.time()
@@ -354,35 +390,41 @@ class Bridge:
         do = parse_command(raw)
         if not do:
             return False
-        reset_commands()
+        clear_command(raw)
+        try:
+            return await self.run_command(do)
+        except Exception as e:  # never let one bad command end the bridge
+            log(f"command {do!r} failed: {e!r}")
+            return False
+
+    async def run_command(self, do: str) -> bool:
         parts = do.split()
         if len(parts) != 2 or not parts[0].isdigit():
             return False
         slot, action = int(parts[0]), parts[1].lower()
-        if not 1 <= slot <= len(self.shown):
+        if action not in ("toggle", "next", "previous") or not 1 <= slot <= len(self.shown):
             return False
         key = self.shown[slot - 1]
-        for s in self.mgr.get_sessions():
+        for s in list(self.mgr.get_sessions()):
             try:
                 p = await s.try_get_media_properties_async()
                 if (s.source_app_user_model_id, p.title, p.artist) != key:
                     continue
                 before = (s.get_playback_info().playback_status, p.title)
-                if action == "toggle":
-                    if before[0] == self.Status.PLAYING:
-                        self.pinned[key] = time.time()  # keep its column so it can be resumed
-                    ok = await s.try_toggle_play_pause_async()
-                elif action == "next":
-                    ok = await s.try_skip_next_async()
-                elif action == "previous":
-                    ok = await s.try_skip_previous_async()
-                else:
-                    return False
-                asyncio.ensure_future(self.verify(s, key, action, before, ok))
-                return True
-            except Exception as e:
-                log(f"command {do!r} failed: {e}")
-                return False
+            except Exception:
+                continue  # a session that just closed must not hide the one we want
+            if action == "toggle":
+                if before[0] == self.Status.PLAYING:
+                    self.pinned[key] = time.time()  # keep its column so it can be resumed
+                ok = await s.try_toggle_play_pause_async()
+            elif action == "next":
+                ok = await s.try_skip_next_async()
+            else:
+                ok = await s.try_skip_previous_async()
+            task = asyncio.ensure_future(self.verify(s, key, action, before, ok))
+            _TASKS.add(task)  # the loop only holds tasks weakly; keep it until it's done
+            task.add_done_callback(_TASKS.discard)
+            return True
         return False
 
 
@@ -426,8 +468,8 @@ if __name__ == "__main__":
     if not ensure_dependencies():
         if ONCE:
             sys.exit("missing packages; see bridge.log")
-        hold_error()
-        sys.exit(1)
+        if not hold_error():  # retries setup every 5 minutes while the error is shown
+            sys.exit(1)
     try:
         asyncio.run(run())
     except Exception as e:
