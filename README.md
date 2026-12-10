@@ -19,7 +19,7 @@ It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, 
 | Part | What you see | Refresh |
 |---|---|---|
 | **Clock** | `20:28:02` in chunky pixel type, 24-hour, with the seconds in red and the full date underneath | 1 s |
-| **Now playing** | Cover art, the source (`SPOTIFY`, `YOUTUBE`, `TWITCH`, `NETFLIX`, …), the title and the artist. It dims when paused and hides when nothing plays | 1 s |
+| **Now playing** | Cover art, the source (`SPOTIFY`, `YOUTUBE`, `TWITCH`, `NETFLIX`, …), the title and the artist. When **two or three things play at once** (say Spotify plus a YouTube video), the card splits into side-by-side columns, each with its own cover. It dims when paused and hides when nothing plays | 0.5 s |
 | **Visualizer** | 40 columns of pixel blocks reacting to the PC's sound output, mirrored with the bass in the middle, peaking in red | ~30 fps |
 
 ## Install
@@ -54,18 +54,21 @@ sequenceDiagram
     participant P as nowplaying.py (pythonw, hidden)
     participant W as Windows media session
     R->>P: RunCommand on load (single instance via mutex)
-    loop every second
-        P->>W: get sessions, pick the one that is playing
-        W-->>P: app id, title, artist, thumbnail stream
-        P->>P: new track? save cover to thumb0/thumb1.img (alternating)
-        P->>R: atomically replace np.txt with status|SOURCE|title|artist|thumb|
-        R->>R: WebParser (file://) → regex → meters
+    loop every 0.5 s
+        P->>W: get every session
+        W-->>P: app id, status, title, artist, thumbnail stream
+        P->>P: new track? save its cover as thumb_<hash>.img
+        P->>P: keep the playing ones (max 3), or one paused if nothing plays
+        P->>R: if anything changed, atomically replace np.txt
+        R->>R: WebParser (file://) → regex → 3 slots → 1 row or 2-3 columns
     end
     Note over P: exits on its own when Rainmeter closes
 ```
 
 Details that matter:
-- **The cover file name alternates** between `thumb0` and `thumb1`, because Rainmeter caches images by path. A new file name forces the new cover to load.
+- **Each track gets its own cover file** (`thumb_<hash>.img`, from the app, title and artist), because Rainmeter caches images by path, and every cover meter re-reads its file name on each update. A new track's cover shows within about a second. Covers of tracks that stopped are deleted.
+- **`np.txt` always has 4 lines**: a count line, then 3 slots (empty ones are `|||||`), so the skin's regex never changes shape. The format lives in `npdata.py`, with tests.
+- **Columns only when several things play:** one playing item, or a paused one, keeps the full-width row under the time.
 - **`np.txt` is written to a temp file and then renamed over the old one**, so the skin never reads a half-written line. If Rainmeter has the file open at that moment, the rename is retried.
 - **A cover that arrives late is retried** for about 10 seconds, because apps often publish the title before the art.
 - **Source detection:** the session's app id names the program. Spotify and desktop apps report themselves. Browsers only say *which browser* is playing, so the bridge (`sites.py`) finds the browser window whose title contains the playing media, e.g. `Lofi beats - YouTube - Google Chrome`, and reads the site from it. YouTube, YouTube Music, Twitch, Netflix, SoundCloud, Spotify Web, Deezer, Apple Music, Prime Video, Disney+ and Kick are recognized. A window title only shows the active tab, so when the media plays in a background tab the label falls back to the browser name (`CHROME`, `EDGE`, `FIREFOX`) instead of guessing. The page title itself is never used, so a video called "My YouTube setup" playing on Twitch still reads `TWITCH`.
@@ -75,7 +78,7 @@ Details that matter:
 
 Rainmeter's built-in **AudioLevel** plugin captures the default output device and runs an FFT (2048 samples, 40 Hz to 14 kHz) into 20 bands. Each band drives two mirrored columns of 8 blocks: a block lights up when `band × 8 > row + 0.15` (the small margin keeps the bottom row from flickering when the sound is nearly silent). Blocks are fully transparent at rest, so nothing shows when the PC is silent. The lower rows are violet, the next ones lavender, and the top row red.
 
-`Visualizer.ini` is about 1,000 lines of repeated shapes, so it's **generated**: edit `tools/gen_visualizer.py` and regenerate. CI fails if the two drift apart.
+`Visualizer.ini` is about 1,000 lines of repeated shapes, so it's **generated**: edit `tools/gen_visualizer.py` and regenerate. `NowPlaying.ini` (3 identical slots) is generated the same way by `tools/gen_nowplaying.py`. CI fails if either drifts from its generator.
 
 ### Design decisions
 
@@ -98,15 +101,17 @@ Rainmeter's built-in **AudioLevel** plugin captures the default output device an
 ```
 Skins/MascotClock/
 ├── Clock.ini                  # clock + first-run bootstrap
-├── NowPlaying/NowPlaying.ini  # cover, source, title, artist
+├── NowPlaying/NowPlaying.ini  # GENERATED by tools/gen_nowplaying.py (3 session slots)
 ├── Visualizer/Visualizer.ini  # GENERATED by tools/gen_visualizer.py
 └── @Resources/
     ├── Settings.inc           # shared settings
     ├── Fonts/                 # Silkscreen (SIL OFL 1.1)
-    └── NowPlaying/            # nowplaying.py bridge + requirements.txt
+    └── NowPlaying/            # nowplaying.py bridge, sites.py, npdata.py, blank.png, requirements.txt
 tools/
 ├── gen_visualizer.py          # builds Visualizer.ini
+├── gen_nowplaying.py          # builds NowPlaying.ini
 ├── test_sites.py              # tests for browser site detection
+├── test_npdata.py             # tests for the np.txt format
 └── build_rmskin.py            # builds dist/MascotClock_<ver>.rmskin
 packaging/RMSKIN.ini           # installer manifest
 .github/workflows/             # check (PRs) + release (tags)
