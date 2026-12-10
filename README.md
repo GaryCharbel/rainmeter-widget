@@ -19,7 +19,7 @@ It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, 
 | Part | What you see | Refresh |
 |---|---|---|
 | **Clock** | `20:28:02` in chunky pixel type, 24-hour, with the seconds in red and the full date underneath | 1 s |
-| **Now playing** | Cover art, the source (`SPOTIFY`, `YOUTUBE`, …), the title and the artist. It dims when paused and hides when nothing plays | 1 s |
+| **Now playing** | Cover art, the source (`SPOTIFY`, `YOUTUBE`, `TWITCH`, `NETFLIX`, …), the title and the artist. It dims when paused and hides when nothing plays | 1 s |
 | **Visualizer** | 40 columns of pixel blocks reacting to the PC's sound output, mirrored with the bass in the middle, peaking in red | ~30 fps |
 
 ## Install
@@ -68,7 +68,7 @@ Details that matter:
 - **The cover file name alternates** between `thumb0` and `thumb1`, because Rainmeter caches images by path. A new file name forces the new cover to load.
 - **`np.txt` is written to a temp file and then renamed over the old one**, so the skin never reads a half-written line. If Rainmeter has the file open at that moment, the rename is retried.
 - **A cover that arrives late is retried** for about 10 seconds, because apps often publish the title before the art.
-- **Source detection:** the session's app id names the program. Spotify reports itself; browsers don't say which site is playing, so a browser source is labeled `YOUTUBE`, which is by far the common case.
+- **Source detection:** the session's app id names the program. Spotify and desktop apps report themselves. Browsers only say *which browser* is playing, so the bridge (`sites.py`) finds the browser window whose title contains the playing media, e.g. `Lofi beats - YouTube - Google Chrome`, and reads the site from it. YouTube, YouTube Music, Twitch, Netflix, SoundCloud, Spotify Web, Deezer, Apple Music, Prime Video, Disney+ and Kick are recognized. A window title only shows the active tab, so when the media plays in a background tab the label falls back to the browser name (`CHROME`, `EDGE`, `FIREFOX`) instead of guessing. The page title itself is never used, so a video called "My YouTube setup" playing on Twitch still reads `TWITCH`.
 - **Why Python and not PowerShell?** Windows PowerShell 5.1 can read the track title through WinRT, but it can't project the thumbnail stream's interfaces, so the cover always came back empty. The Python `winrt` bindings handle it cleanly.
 
 ### Visualizer: sound → pixel blocks
@@ -106,6 +106,7 @@ Skins/MascotClock/
     └── NowPlaying/            # nowplaying.py bridge + requirements.txt
 tools/
 ├── gen_visualizer.py          # builds Visualizer.ini
+├── test_sites.py              # tests for browser site detection
 └── build_rmskin.py            # builds dist/MascotClock_<ver>.rmskin
 packaging/RMSKIN.ini           # installer manifest
 .github/workflows/             # check (PRs) + release (tags)
