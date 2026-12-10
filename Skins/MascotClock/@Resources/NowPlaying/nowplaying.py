@@ -1,6 +1,6 @@
 """Now-playing bridge for the MascotClock Rainmeter skin.
 
-Reads the Windows media session (Spotify, YouTube in a browser, etc.) and writes
+Reads the Windows media session (Spotify, YouTube/Twitch/... in a browser, etc.) and writes
 np.txt as  status|SOURCE|title|artist|thumbfile|  plus the cover thumbnail.
 Started hidden (pythonw) by NowPlaying.ini; exits when Rainmeter closes; single instance.
 Run with --once to print one reading.
@@ -13,20 +13,26 @@ from winrt.windows.media.control import (
 )
 from winrt.windows.storage.streams import Buffer, InputStreamOptions
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sites import browser_for, browser_window_titles, find_site  # noqa: E402
+
 DIR = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(DIR, "np.txt")
 ONCE = "--once" in sys.argv
 
-# Firefox registers its media session under this app id instead of its name
-BROWSERS = ("chrome", "msedge", "firefox", "308046b0af4a39cb", "opera", "brave", "vivaldi")
-
-
-def label(app_id: str) -> str:
+def label(app_id: str, title: str = "") -> str:
     a = (app_id or "").lower()
     if "spotify" in a:
         return "SPOTIFY"
-    if any(b in a for b in BROWSERS):
-        return "YOUTUBE"  # browsers don't expose the site; YouTube is the common case
+    browser = browser_for(app_id)
+    if browser:
+        exe, browser_label = browser
+        try:
+            site = find_site(title, browser_window_titles(exe))
+        except Exception:
+            site = None
+        # the site is only readable when the playing tab is the visible one
+        return site or browser_label
     app = a.split("!")[0].split("_")[0]      # "microsoft.zunemusic_8wek..." -> "microsoft.zunemusic"
     if app.endswith(".exe"):
         app = app[:-4]                         # "vlc.exe" -> "vlc"
@@ -103,7 +109,7 @@ async def main():
                         except Exception:
                             pass
                     status = "playing" if playing else "paused"
-                    line = f"{status}|{label(s.source_app_user_model_id)}|{clean(p.title)}|{clean(p.artist)}|{thumb}|"
+                    line = f"{status}|{label(s.source_app_user_model_id, p.title)}|{clean(p.title)}|{clean(p.artist)}|{thumb}|"
         except Exception:
             pass
         try:
