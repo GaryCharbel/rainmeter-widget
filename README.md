@@ -1,17 +1,24 @@
 # MascotClock
 
-A pixel-type desktop clock for [Rainmeter](https://www.rainmeter.net/) with a sound-reactive equalizer and a **now-playing** card that shows what your PC is playing, from Spotify, YouTube or anything else, with its cover art.
+[![Latest release](https://img.shields.io/github/v/release/GaryCharbel/rainmeter-widget?label=download&color=8F7BE0)](https://github.com/GaryCharbel/rainmeter-widget/releases/latest)
+[![check](https://github.com/GaryCharbel/rainmeter-widget/actions/workflows/check.yml/badge.svg)](https://github.com/GaryCharbel/rainmeter-widget/actions/workflows/check.yml)
+[![Rainmeter 4.5+](https://img.shields.io/badge/Rainmeter-4.5%2B-2A1B4D)](https://www.rainmeter.net/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-BBAAF5)](LICENSE)
+
+A pixel-type desktop clock for [Rainmeter](https://www.rainmeter.net/) with a **now-playing** card that shows what your PC is playing (Spotify, YouTube, Twitch or anything else) with its cover, a progress bar and **play / pause / skip buttons**, plus a sound-reactive equalizer tinted by the album art.
 
 <p align="center">
-  <img src="docs/img/live.gif" alt="MascotClock running: 24-hour pixel clock, now-playing card with Spotify cover art, and a pixel equalizer reacting to the music" width="630">
+  <img src="docs/img/live.gif" alt="MascotClock running: 24-hour pixel clock with red seconds, a now-playing card with cover art, progress bar and previous / pause / next buttons, and a cover-tinted pixel equalizer reacting to the audio" width="660">
 </p>
+
+<p align="center"><b><a href="https://github.com/GaryCharbel/rainmeter-widget/releases/latest">⬇ Download the latest .rmskin</a></b> · double-click to install · <a href="#install">install guide</a></p>
 
 It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, where it sits in the empty space between the character and the glowing circle. It works on any monitor and any wallpaper.
 
 <p align="center">
   <img src="docs/img/vertical-monitor-small.png" alt="Full vertical monitor: the widget stack floating between the mascot's armor and the magic circle" width="360">
   &nbsp;&nbsp;
-  <img src="docs/img/closeup.png" alt="Close-up of the clock, the now-playing card and the equalizer" width="480">
+  <img src="docs/img/closeup.png" alt="Close-up: the pixel clock, a YouTube now-playing card with buttons and progress, and the cover-tinted equalizer" width="480">
 </p>
 
 <p align="center">
@@ -19,6 +26,13 @@ It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, 
   <br>
   <img src="docs/img/settings-panel.png" alt="The settings panel: pixel switches for lock, 24-hour clock, now playing, visualizer and cover tint, plus re-center and edit-file buttons, each with an ! info badge" width="300">
 </p>
+
+## What's new
+
+- **v1.3.1**: fixes the 24-hour clock showing small, lavender digits in v1.3.0, and adds a regression test for it. [Notes](docs/release-notes/v1.3.1.md).
+- **v1.3.0**: playback buttons, progress bar, cover-tinted visualizer, settings panel, 12-hour clock, one-click setup, stale-track hiding. [Full notes](docs/release-notes/v1.3.0.md).
+
+All versions: [Releases](https://github.com/GaryCharbel/rainmeter-widget/releases).
 
 ## What it does
 
@@ -67,9 +81,9 @@ sequenceDiagram
         P->>R: if anything changed (or every 2 s as a heartbeat), atomically replace np.txt
         R->>R: WebParser (file://) → regex → 3 slots → 1 row or 2-3 columns
     end
-    R->>P: button click → cmd.ini "Do=<slot> toggle|next|previous" (checked every 0.1 s)
-    P->>W: try_toggle_play_pause / skip on that session
-    Note over P: first run installs its own packages; exits when Rainmeter closes
+    R->>P: button click writes Do=slot action into cmd.ini (checked every 0.1 s)
+    P->>W: play-pause, next or previous on that session
+    Note over P: First run installs its own packages. Exits when Rainmeter closes.
 ```
 
 Details that matter:
@@ -143,6 +157,7 @@ tools/
 ├── menu_keys.py               # the shared [Rainmeter] menu block (+ CI check)
 ├── test_sites.py              # tests for browser site detection
 ├── test_npdata.py             # tests for the np.txt format, progress, heartbeat and tint
+├── test_clock.py              # tests for the clock's 24h / 12h styling patterns
 └── build_rmskin.py            # builds dist/MascotClock_<ver>.rmskin
 packaging/RMSKIN.ini           # installer manifest
 .github/workflows/             # check (PRs) + release (tags)
@@ -157,9 +172,22 @@ python tools/build_rmskin.py 1.0.0     # → dist/MascotClock_1.0.0.rmskin
 
 An `.rmskin` is a zip followed by a 16-byte footer: the zip length as a little-endian uint64, then `\0RMSKIN\0`. Releases are automated. Pushing a tag like `v1.1.0` runs `.github/workflows/release.yml`, which builds the package and publishes a GitHub release with it attached, using `docs/release-notes/<tag>.md` as the notes.
 
+## Roadmap & feedback
+
+- **Found a bug or want a feature?** Open an issue with the [bug report](https://github.com/GaryCharbel/rainmeter-widget/issues/new?template=bug_report.yml) or [feature request](https://github.com/GaryCharbel/rainmeter-widget/issues/new?template=feature_request.yml) form.
+- **What's being worked on:** the [MascotClock project board](https://github.com/users/GaryCharbel/projects/1). Every pull request and issue is labelled (type + `area:` label), tied to a release milestone, and linked from its PR's *Development* panel.
+
 ## Contributing
 
 `main` is protected: no direct pushes, and changes land only through pull requests that the maintainer reviews and merges. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Before opening a PR, run the same checks CI runs:
+
+```powershell
+python tools/test_sites.py; python tools/test_npdata.py; python tools/test_clock.py
+python tools/menu_keys.py                      # every skin carries the shared menu block
+python tools/build_rmskin.py 0.0.0-test        # the package builds
+```
 
 ## License
 
