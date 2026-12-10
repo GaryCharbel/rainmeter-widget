@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest something MascotClock should do
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      placeholder: "Show the album name under the artist."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help?
+      description: The situation where you'd use it.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options: [Clock, Now playing card, Visualizer, Settings, New widget, Other]

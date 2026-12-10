@@ -10,7 +10,7 @@ import io, pathlib, struct, sys, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKIN = ROOT / "Skins" / "MascotClock"
-IGNORE_NAMES = {"np.txt", "np.txt.tmp"}
+IGNORE_NAMES = {"np.txt", "np.txt.tmp", "cmd.ini", "bridge.log"}
 IGNORE_GLOBS = ("thumb*.img", "__pycache__", "*.pyc")
 
 
