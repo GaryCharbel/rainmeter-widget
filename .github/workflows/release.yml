@@ -17,11 +17,11 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -31,6 +31,9 @@ jobs:
           diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
           python tools/gen_nowplaying.py /tmp/NowPlaying.ini
           diff <(tr -d '\r' < /tmp/NowPlaying.ini) <(tr -d '\r' < Skins/MascotClock/NowPlaying/NowPlaying.ini)
+          python tools/gen_settings.py /tmp/Settings.ini
+          diff <(tr -d '\r' < /tmp/Settings.ini) <(tr -d '\r' < Skins/MascotClock/Settings/Settings.ini)
+          python tools/menu_keys.py
 
       - name: Build .rmskin
         id: build

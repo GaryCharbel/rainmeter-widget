@@ -1,6 +1,7 @@
 name: check
 
-# Runs on every pull request: the package must build and the generated skin must match its generator.
+# Runs on every pull request: the generated skins must match their generators, every skin must
+# carry the shared menu, the tests must pass and the package must build.
 on:
   pull_request:
   push:
@@ -10,25 +11,28 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Generated skins match their generators
         run: |
-          python tools/gen_visualizer.py /tmp/Visualizer.ini
-          diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
-          python tools/gen_nowplaying.py /tmp/NowPlaying.ini
-          diff <(tr -d '\r' < /tmp/NowPlaying.ini) <(tr -d '\r' < Skins/MascotClock/NowPlaying/NowPlaying.ini)
+          for g in visualizer:Visualizer/Visualizer.ini nowplaying:NowPlaying/NowPlaying.ini settings:Settings/Settings.ini; do
+            name="${g%%:*}"; skin="Skins/MascotClock/${g#*:}"
+            python "tools/gen_${name}.py" "/tmp/${name}.ini" > /dev/null
+            diff <(tr -d '\r' < "/tmp/${name}.ini") <(tr -d '\r' < "$skin") || { echo "::error::$skin is out of date: run tools/gen_${name}.py"; exit 1; }
+          done
       - name: Bridge compiles (it needs Windows to import, so at least catch syntax errors)
         run: python -m py_compile Skins/MascotClock/@Resources/NowPlaying/*.py tools/*.py
-      - name: Every skin includes the shared lock
+      - name: Every skin carries the shared menu and includes Menu.inc
         run: |
+          python tools/menu_keys.py
           for f in Skins/MascotClock/Clock.ini Skins/MascotClock/NowPlaying/NowPlaying.ini Skins/MascotClock/Visualizer/Visualizer.ini; do
-            grep -q '@Include2=#@#Lock.inc' "$f" || { echo "::error::$f does not include Lock.inc"; exit 1; }
+            grep -q '@Include2=#@#Menu.inc' "$f" || { echo "::error::$f does not include Menu.inc"; exit 1; }
           done
       - name: Unit tests
         run: |
+          pip install --quiet Pillow
           python tools/test_sites.py
           python tools/test_npdata.py
       - name: Package builds
