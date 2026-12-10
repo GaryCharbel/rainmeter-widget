@@ -29,6 +29,7 @@ It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, 
 
 ## What's new
 
+- **v1.4.0**: automatic releases; Lite and Standalone packages; SHA-256 checksums. [Changelog](CHANGELOG.md).
 - **v1.3.1**: fixes the 24-hour clock showing small, lavender digits in v1.3.0, and adds a regression test for it. [Notes](docs/release-notes/v1.3.1.md).
 - **v1.3.0**: playback buttons, progress bar, cover-tinted visualizer, settings panel, 12-hour clock, one-click setup, stale-track hiding. [Full notes](docs/release-notes/v1.3.0.md).
 
@@ -46,9 +47,16 @@ All versions: [Releases](https://github.com/GaryCharbel/rainmeter-widget/release
 ## Install
 
 1. Install [Rainmeter 4.5+](https://www.rainmeter.net/) (or `winget install Rainmeter.Rainmeter`).
-2. Download **`MascotClock_x.y.z.rmskin`** from the [latest release](../../releases/latest) and double-click it.
-   On first load the clock centers itself on your main screen and loads the other two parts under it.
-3. For the now-playing card, install [Python 3.10+](https://www.python.org/downloads/) (tick *Add python.exe to PATH*).
+2. From the [latest release](../../releases/latest), download **one** package and double-click it:
+
+   | Package | What you get | You also need |
+   |---|---|---|
+   | `MascotClock_x.y.z.rmskin` | Everything: clock, now playing with buttons, visualizer | Python 3.10+ (step 3) |
+   | `MascotClock_Standalone_x.y.z.rmskin` | Everything, with Python bundled (~19 MB) | Nothing else |
+   | `MascotClock_Lite_x.y.z.rmskin` | Clock and visualizer only | Nothing else |
+
+   On first load the clock centers itself on your main screen and loads the other parts under it. All three install to the same skin, so switching later is just installing another one; your settings are kept. Each release has a `SHA256SUMS.txt`; check a download with `Get-FileHash <file> -Algorithm SHA256`.
+3. **Regular package only:** install [Python 3.10+](https://www.python.org/downloads/) (tick *Add python.exe to PATH*).
    That's all: on first run the card shows **"Setting up media support..."** and installs its own packages (about a minute).
    If `pythonw.exe` isn't on your PATH, open **Settings... → Edit settings file** and put its full path in `PythonW=`.
    If setup fails (no internet, blocked pip), the card says so and `@Resources\NowPlaying\bridge.log` has the error and the exact command to run by hand.
@@ -148,6 +156,7 @@ Skins/MascotClock/
 └── @Resources/
     ├── Settings.inc           # shared settings (written by the panel)
     ├── Menu.inc               # measures behind the right-click menu + lock
+    ├── Package.inc            # edition facts, written per package by the build
     ├── Fonts/                 # Silkscreen (SIL OFL 1.1)
     └── NowPlaying/            # nowplaying.py bridge, sites.py, npdata.py, tint.py, blank.png, requirements.txt
 tools/
@@ -158,19 +167,39 @@ tools/
 ├── test_sites.py              # tests for browser site detection
 ├── test_npdata.py             # tests for the np.txt format, progress, heartbeat and tint
 ├── test_clock.py              # tests for the clock's 24h / 12h styling patterns
-└── build_rmskin.py            # builds dist/MascotClock_<ver>.rmskin
+├── test_packages.py           # checks the built packages and SHA256SUMS.txt
+├── build_rmskin.py            # builds the full, lite and standalone .rmskin + SHA256SUMS.txt
+├── lock_standalone.py         # regenerates packaging/standalone-requirements.txt
+├── ci_checks.sh               # the checks CI and both release workflows run
+└── publish_release.sh         # attaches the packages to a release (safe to re-run)
 packaging/RMSKIN.ini           # installer manifest
-.github/workflows/             # check (PRs) + release (tags)
+packaging/standalone-requirements.txt  # exact, hashed wheels bundled in the Standalone package
+release-please-config.json     # release-please settings (+ .release-please-manifest.json, version.txt)
+CHANGELOG.md                   # written by release-please
+.github/workflows/             # check (PRs), release-please (main), release (manual tags)
 .github/ISSUE_TEMPLATE/        # bug report + feature request forms
 ```
 
 ## Build & release
 
 ```powershell
-python tools/build_rmskin.py 1.0.0     # → dist/MascotClock_1.0.0.rmskin
+python tools/build_rmskin.py 1.4.0              # dist/: full, Lite, Standalone .rmskin + SHA256SUMS.txt
+python tools/build_rmskin.py 1.4.0 --only lite  # just one variant
+python tools/test_packages.py                   # check what was built
 ```
 
-An `.rmskin` is a zip followed by a 16-byte footer: the zip length as a little-endian uint64, then `\0RMSKIN\0`. Releases are automated. Pushing a tag like `v1.1.0` runs `.github/workflows/release.yml`, which builds the package and publishes a GitHub release with it attached, using `docs/release-notes/<tag>.md` as the notes.
+An `.rmskin` is a zip followed by a 16-byte footer: the zip length as a little-endian uint64, then `\0RMSKIN\0`. Builds are **reproducible**: zip entries get a fixed timestamp (`SOURCE_DATE_EPOCH`), so the same sources give byte-identical packages and checksums.
+
+The **Standalone** package bundles the [embeddable Python](https://docs.python.org/3/using/windows.html#the-embeddable-package) 3.13.17. The build pins the SHA-256 that python.org publishes for it and refuses any other file. It installs the bridge's packages from `packaging/standalone-requirements.txt`: exact versions plus SHA-256 hashes, installed with `--require-hashes` and regenerated by `python tools/lock_standalone.py`. Their licences are kept in `@Resources/Python/licenses/`. The assembled Python is cached in `.cache/` and rebuilt when the Python version, the lock file or the recipe changes.
+
+What differs between the three packages lives in `@Resources/Package.inc` (edition, whether there's a now-playing card, which Python runs the bridge). The installer always replaces that file, while `Settings.inc` (your settings) is kept, so switching packages never leaves the old edition's values behind.
+
+**Releases are automatic** ([release-please](https://github.com/googleapis/release-please)):
+
+1. Every merge to `main` updates a standing **"chore(main): release x.y.z"** pull request with the next version and the `CHANGELOG.md` entry. Both are worked out from the commit messages: `fix:` → patch, `feat:` → minor, `feat!:` or `BREAKING CHANGE` → major.
+2. Merging that pull request tags the version, creates the GitHub release, builds the three packages and the checksums, and attaches them with a "which file do I download?" section.
+
+Nothing is tagged by hand. This needs the repo setting **Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests"**, or release-please can't open its pull request. The release PR is opened by GitHub Actions, so the `check` workflow doesn't run on it (GitHub never lets one workflow's token start another). It only changes `CHANGELOG.md`, `version.txt` and the manifest, and the maintainer merges it with an admin override. Pushing a tag by hand still works as a fallback (`release.yml`). It's also the recovery path if a release's publish step fails: run it from the Actions tab with that tag, and it attaches the packages and adds the downloads section without duplicating it.
 
 ## Roadmap & feedback
 
@@ -186,7 +215,8 @@ Before opening a PR, run the same checks CI runs:
 ```powershell
 python tools/test_sites.py; python tools/test_npdata.py; python tools/test_clock.py
 python tools/menu_keys.py                      # every skin carries the shared menu block
-python tools/build_rmskin.py 0.0.0-test        # the package builds
+python tools/build_rmskin.py 0.0.0-test        # the three packages build
+python tools/test_packages.py                  # and check out
 ```
 
 ## License

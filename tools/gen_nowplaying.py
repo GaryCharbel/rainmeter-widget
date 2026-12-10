@@ -37,6 +37,8 @@ Name=Mascot Now Playing
 
 [Variables]
 @Include=#@#Settings.inc
+; edition facts (the Standalone package points PythonRun at its bundled Python)
+@Include3=#@#Package.inc
 Font=Silkscreen
 Title=ECE6FF
 Artist=BBAAF5
@@ -60,7 +62,7 @@ Tick0=0
 [mRun]
 Measure=Plugin
 Plugin=RunCommand
-Program=#PythonW#
+Program=#PythonRun#
 Parameter=""#@#NowPlaying\nowplaying.py""
 State=Hide
 

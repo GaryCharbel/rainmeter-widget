@@ -8,7 +8,9 @@ Usage: python tools/gen_settings.py Skins/MascotClock/Settings/Settings.ini
 """
 import os, sys
 
-out = sys.argv[1]
+# --lite: the Lite package has no now-playing card, so its switch and the cover tint go away
+LITE = "--lite" in sys.argv
+out = [a for a in sys.argv[1:] if not a.startswith("--")][0]
 W, PAD, ROW_H, TOP = 440, 22, 44, 70
 
 # (variable, label, tooltip, extra bangs when switched ON, extra bangs when switched OFF)
@@ -39,6 +41,8 @@ BUTTONS = [
      "OPEN",
      '["notepad.exe" "#@#Settings.inc"]'),
 ]
+if LITE:
+    SWITCHES = [sw for sw in SWITCHES if sw[0] not in ("ShowNowPlaying", "CoverTint")]
 ROWS = len(SWITCHES) + len(BUTTONS)
 CTRL_W = 70                       # right column: switches (44 px) and RESET/OPEN, right-aligned
 INFO_X = W - PAD - CTRL_W - 32    # the "!" badges line up just left of that column

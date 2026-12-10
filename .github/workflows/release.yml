@@ -1,6 +1,9 @@
 name: release
 
-# Push a tag like v1.2.0 -> builds the .rmskin and publishes a GitHub release with it attached.
+# Manual fallback: pushing a tag like v1.2.0 by hand (or running it from the Actions tab with an
+# existing tag) builds the three packages + SHA256SUMS.txt and publishes or updates that release.
+# Normal releases come from release-please.yml; its tags are created with GITHUB_TOKEN, which never
+# triggers this workflow. Also the recovery path if release-please's publish job failed.
 on:
   push:
     tags: ["v*"]
@@ -12,6 +15,11 @@ on:
 
 permissions:
   contents: write
+
+# shared with release-please.yml so the two never race on the same release
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   package:
@@ -25,17 +33,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check the generated skins are up to date
-        run: |
-          python tools/gen_visualizer.py /tmp/Visualizer.ini
-          diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
-          python tools/gen_nowplaying.py /tmp/NowPlaying.ini
-          diff <(tr -d '\r' < /tmp/NowPlaying.ini) <(tr -d '\r' < Skins/MascotClock/NowPlaying/NowPlaying.ini)
-          python tools/gen_settings.py /tmp/Settings.ini
-          diff <(tr -d '\r' < /tmp/Settings.ini) <(tr -d '\r' < Skins/MascotClock/Settings/Settings.ini)
-          python tools/menu_keys.py
+      - name: Same checks as CI
+        run: bash tools/ci_checks.sh
 
-      - name: Build .rmskin
+      - name: Build and check the packages
         id: build
         env:
           RAW_TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -44,20 +45,12 @@ jobs:
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::tag '$TAG' is not a version like v1.2.3"; exit 1
           fi
-          python tools/build_rmskin.py "$TAG"
-          echo "file=$(ls dist/*.rmskin)" >> "$GITHUB_OUTPUT"
+          python tools/build_rmskin.py "$TAG"     # full, lite, standalone + SHA256SUMS.txt
+          python tools/test_packages.py
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.build.outputs.tag }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${{ steps.build.outputs.file }}" --clobber
-          else
-            NOTES="docs/release-notes/$TAG.md"
-            if [ -f "$NOTES" ]; then NOTES_ARGS=(--notes-file "$NOTES"); else NOTES_ARGS=(--generate-notes); fi
-            gh release create "$TAG" "${{ steps.build.outputs.file }}" \
-              --title "MascotClock $TAG" "${NOTES_ARGS[@]}"
-          fi
+        run: bash tools/publish_release.sh "$TAG" "docs/release-notes/$TAG.md"

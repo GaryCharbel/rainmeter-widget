@@ -124,13 +124,11 @@ def hold_error() -> bool:
     """Keep the error on the card (with a heartbeat) and retry setup every 5 minutes, in case
     the failure was temporary (no internet). True once setup succeeds; False when Rainmeter closes."""
     log("setup failed; fix: " + f'"{sys.executable}" -m pip install -r "{REQ}"')
-    next_check, next_retry = time.time() + 10, time.time() + 300
+    next_retry, watch = time.time() + 300, RainmeterWatch()
     while True:
         say("error", "Media setup failed - see bridge.log", "@Resources\\NowPlaying\\bridge.log")
-        if time.time() >= next_check:
-            if not rainmeter_running():
-                return False
-            next_check = time.time() + 10
+        if watch.gone():
+            return False
         if time.time() >= next_retry:
             if ensure_dependencies():
                 return True
@@ -145,6 +143,44 @@ def rainmeter_running() -> bool:
         return "Rainmeter.exe" in r.stdout
     except Exception:
         return True  # can't tell -> keep running
+
+
+class RainmeterWatch:
+    """Tells the bridge when Rainmeter has closed.
+
+    Rainmeter starts the bridge (RunCommand), so the parent process is Rainmeter: hold a handle to
+    it and notice its exit within one tick. That matters for the Standalone package, whose
+    pythonw.exe and DLLs are locked while the bridge runs, so an installer replacing the skin
+    must find them free right after Rainmeter closes. Started any other way (by hand), fall back to
+    checking for Rainmeter every 10 s.
+    """
+
+    def __init__(self):
+        self.handle, self.next_check = None, 0.0
+        try:
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.OpenProcess.restype = ctypes.c_void_p
+            k32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+            k32.QueryFullProcessImageNameW.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_wchar_p,
+                                                      ctypes.POINTER(ctypes.c_ulong)]
+            k32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            SYNCHRONIZE, QUERY_LIMITED = 0x00100000, 0x1000
+            h = k32.OpenProcess(SYNCHRONIZE | QUERY_LIMITED, False, os.getppid())
+            if h:
+                buf, size = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+                if (k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size))
+                        and buf.value.lower().endswith("\\rainmeter.exe")):
+                    self.handle, self.k32 = h, k32
+        except Exception:
+            self.handle = None
+
+    def gone(self) -> bool:
+        if self.handle:
+            return self.k32.WaitForSingleObject(self.handle, 0) == 0  # WAIT_OBJECT_0: it exited
+        if time.time() < self.next_check:
+            return False
+        self.next_check = time.time() + 10
+        return not rainmeter_running()
 
 
 # --------------------------------------------------------------------------- media sessions
@@ -442,18 +478,16 @@ async def run():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         print(text, end="")
         return
-    next_poll, next_alive = time.time() + POLL, time.time() + 10
+    next_poll, watch = time.time() + POLL, RainmeterWatch()
     while True:
+        if watch.gone():  # checked every tick: exit right after Rainmeter closes
+            return
         if await b.command():
             await asyncio.sleep(0.15)  # let the app apply it, then show the new state now
             next_poll = 0
         if time.time() >= next_poll:
             await b.poll()
             next_poll = time.time() + POLL
-        if time.time() >= next_alive:
-            if not rainmeter_running():
-                return
-            next_alive = time.time() + 10
         await asyncio.sleep(TICK)
 
 

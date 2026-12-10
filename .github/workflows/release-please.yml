@@ -1,0 +1,63 @@
+name: release-please
+
+# Every merge to main updates a standing "chore(main): release x.y.z" pull request with the next
+# version (worked out from the conventional-commit messages) and the CHANGELOG. Merging that PR
+# creates the tag and the GitHub release, and the publish job below builds and attaches the
+# packages in the same run. (A tag made with GITHUB_TOKEN can't trigger release.yml, so the
+# publishing has to happen here.)
+#
+# Needs the repo setting "Allow GitHub Actions to create and approve pull requests" (Settings >
+# Actions > General), or release-please can't open its pull request.
+#
+# If the publish job fails after the release was created, fix the cause and run release.yml from
+# the Actions tab with that tag: it builds, uploads the packages and adds the downloads section.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+# one release run at a time; shared with release.yml so they never race on the same release
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Same checks as CI
+        run: bash tools/ci_checks.sh
+      - name: Build the packages and checksums
+        run: |
+          python tools/build_rmskin.py "${{ needs.release-please.outputs.version }}"
+          python tools/test_packages.py
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: bash tools/publish_release.sh "$TAG"
