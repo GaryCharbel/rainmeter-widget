@@ -113,6 +113,16 @@ Open the **settings panel** (right-click any widget → **Settings...**, or doub
 | Python used by the bridge | Edit settings file | `PythonW` |
 | Colours, font, sizes | – | `[Variables]` in each `.ini`, or the `tools/gen_*.py` generators |
 
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| **The pause / next buttons don't work for a browser tab** (YouTube, Twitch…) but do for Spotify | A browser extension is taking over the page's video player, so Windows' media commands reach a player that ignores them. Windows' own media pop-up (volume keys) won't work on that tab either. Known cause: **FastStream Video Player**. Remove or disable it, or other player-replacing extensions, and reload the tab. `@Resources\NowPlaying\bridge.log` records each command an app ignored. |
+| **Every browser tab ignores pause**, even without such extensions | Chrome's media routing got stuck: restart Chrome completely (`chrome://restart`). |
+| **The card says "Media setup failed"** | `@Resources\NowPlaying\bridge.log` has pip's error and the exact command to run by hand (usually no internet or a blocked pip). |
+| **The now-playing card never appears** | Python isn't found: install Python 3.10+ with *Add to PATH*, or set its full path in **Settings... → Edit settings file** → `PythonW`. |
+| **A browser source shows `CHROME` instead of the site** | The site is read from the window title, which only shows the active tab. Bring the playing tab to the front. |
+
 ## Project layout
 
 ```
