@@ -1,7 +1,7 @@
 """Now-playing bridge for the MascotClock Rainmeter skin.
 
-Reads the Windows media session (Spotify, YouTube/Twitch/... in a browser, etc.) and writes
-np.txt as  status|SOURCE|title|artist|thumbfile|  plus the cover thumbnail.
+Reads every Windows media session (Spotify, YouTube/Twitch/... in a browser, etc.) and writes
+np.txt (format in npdata.py: a count line + one line per session) plus a cover per track.
 Started hidden (pythonw) by NowPlaying.ini; exits when Rainmeter closes; single instance.
 Run with --once to print one reading.
 """
@@ -15,10 +15,12 @@ from winrt.windows.storage.streams import Buffer, InputStreamOptions
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sites import browser_for, browser_window_titles, find_site  # noqa: E402
+from npdata import build, thumb_name  # noqa: E402
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(DIR, "np.txt")
 ONCE = "--once" in sys.argv
+POLL = 0.5  # seconds between media-session reads
 
 def label(app_id: str, title: str = "") -> str:
     a = (app_id or "").lower()
@@ -40,10 +42,6 @@ def label(app_id: str, title: str = "") -> str:
     if name.startswith("zune"):
         return "MEDIA PLAYER"
     return (name or "MEDIA").upper()
-
-
-def clean(s) -> str:
-    return " ".join(str(s or "").replace("|", " ").split())
 
 
 def rainmeter_running() -> bool:
@@ -72,7 +70,7 @@ async def save_thumb(props, path) -> bool:
 
 def write(line: str):
     tmp = OUT + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(line)
     for _ in range(5):  # Rainmeter may have np.txt open for a moment
         try:
@@ -82,47 +80,63 @@ def write(line: str):
             time.sleep(0.05)
 
 
+def remove_stale_thumbs(keep):
+    for f in os.listdir(DIR):
+        if f.startswith("thumb") and f.endswith(".img") and f not in keep:
+            try:
+                os.remove(os.path.join(DIR, f))
+            except OSError:
+                pass  # Rainmeter may still have it open; try again next tick
+
+
 async def main():
     mgr = await Manager.request_async()
-    last_key, slot, thumb, tries = None, 0, "", 0
-    ticks = 0
+    covers = {}  # track key -> {"thumb": file name or "", "tries": n}
+    ticks, last_text = 0, None
     while True:
-        line = "idle|||||"
+        entries = []
         try:
-            sessions = list(mgr.get_sessions())
-            playing = [s for s in sessions
-                       if s.get_playback_info().playback_status == Status.PLAYING]
-            s = playing[0] if playing else mgr.get_current_session()
-            if s:
+            for s in mgr.get_sessions():
+                st = s.get_playback_info().playback_status
+                if st not in (Status.PLAYING, Status.PAUSED):
+                    continue
                 p = await s.try_get_media_properties_async()
-                if p and p.title:
-                    key = (s.source_app_user_model_id, p.title, p.artist)
-                    if key != last_key:
-                        thumb, tries, last_key = "", 0, key
-                    # apps often publish the title before the art: retry for ~10 s
-                    if not thumb and tries < 10:
-                        tries += 1
-                        nxt = 1 - slot
-                        try:
-                            if await save_thumb(p, os.path.join(DIR, f"thumb{nxt}.img")):
-                                slot, thumb = nxt, f"thumb{nxt}.img"
-                        except Exception:
-                            pass
-                    status = "playing" if playing else "paused"
-                    line = f"{status}|{label(s.source_app_user_model_id, p.title)}|{clean(p.title)}|{clean(p.artist)}|{thumb}|"
+                if not (p and p.title):
+                    continue
+                app = s.source_app_user_model_id
+                key = (app, p.title, p.artist)
+                c = covers.setdefault(key, {"thumb": "", "tries": 0})
+                # apps often publish the title before the art: retry for ~10 s
+                if not c["thumb"] and c["tries"] < 20:
+                    c["tries"] += 1
+                    name = thumb_name(key)
+                    try:
+                        if await save_thumb(p, os.path.join(DIR, name)):
+                            c["thumb"] = name
+                    except Exception:
+                        pass
+                entries.append({"status": "playing" if st == Status.PLAYING else "paused",
+                                "source": label(app, p.title), "title": p.title,
+                                "artist": p.artist, "thumb": c["thumb"]})
         except Exception:
             pass
-        try:
-            write(line)
-        except OSError:
-            pass
+        text = build(entries)
+        live = {k for k in covers if any(e["title"] == k[1] and e["artist"] == k[2] for e in entries)}
+        covers = {k: v for k, v in covers.items() if k in live}
+        if text != last_text:  # only touch the file when something changed
+            try:
+                write(text)
+                last_text = text
+            except OSError:
+                pass
+        remove_stale_thumbs({v["thumb"] for v in covers.values() if v["thumb"]})
         if ONCE:
-            print(line)
+            print(text, end="")
             return
         ticks += 1
-        if ticks % 10 == 0 and not rainmeter_running():
+        if ticks % 20 == 0 and not rainmeter_running():
             return
-        await asyncio.sleep(1.0)
+        await asyncio.sleep(POLL)
 
 
 if __name__ == "__main__":
