@@ -18,5 +18,7 @@ jobs:
         run: |
           python tools/gen_visualizer.py /tmp/Visualizer.ini
           diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
+      - name: Site detection tests
+        run: python tools/test_sites.py
       - name: Package builds
         run: python tools/build_rmskin.py 0.0.0-ci && python -c "import zipfile,glob; f=glob.glob('dist/*.rmskin')[0]; d=open(f,'rb').read(); assert d.endswith(b'\x00RMSKIN\x00'); print('ok', len(d))"
