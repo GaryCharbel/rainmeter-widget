@@ -32,8 +32,13 @@ jobs:
 
       - name: Build .rmskin
         id: build
+        env:
+          RAW_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="$RAW_TAG"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag '$TAG' is not a version like v1.2.3"; exit 1
+          fi
           python tools/build_rmskin.py "$TAG"
           echo "file=$(ls dist/*.rmskin)" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -41,11 +46,13 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.build.outputs.tag }}
         run: |
-          TAG="${{ steps.build.outputs.tag }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${{ steps.build.outputs.file }}" --clobber
           else
+            NOTES="docs/release-notes/$TAG.md"
+            if [ -f "$NOTES" ]; then NOTES_ARGS=(--notes-file "$NOTES"); else NOTES_ARGS=(--generate-notes); fi
             gh release create "$TAG" "${{ steps.build.outputs.file }}" \
-              --title "MascotClock $TAG" --notes-file docs/release-notes/"$TAG".md
+              --title "MascotClock $TAG" "${NOTES_ARGS[@]}"
           fi
