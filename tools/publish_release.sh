@@ -11,6 +11,8 @@ MARKER="Which file do I download?"
 if gh release view "$TAG" > /dev/null 2>&1; then
   gh release upload "$TAG" dist/*.rmskin dist/SHA256SUMS.txt --clobber
   gh release view "$TAG" --json body --jq .body > notes.md
+  # release-please names the release after the bare tag; keep the "MascotClock vX.Y.Z" title of earlier releases
+  gh release edit "$TAG" --title "MascotClock $TAG" > /dev/null
 else
   if [ -n "$NEW_NOTES" ] && [ -f "$NEW_NOTES" ]; then cp "$NEW_NOTES" notes.md; else echo "Release $TAG" > notes.md; fi
   gh release create "$TAG" dist/*.rmskin dist/SHA256SUMS.txt --title "MascotClock $TAG" --notes-file notes.md
