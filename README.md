@@ -1,1 +1,126 @@
-# rainmeter-widget
+# MascotClock
+
+A pixel-type desktop clock for [Rainmeter](https://www.rainmeter.net/) with a sound-reactive equalizer and a **now-playing** card that shows what your PC is playing, from Spotify, YouTube or anything else, with its cover art.
+
+<p align="center">
+  <img src="docs/img/live.gif" alt="MascotClock running: 24-hour pixel clock, now-playing card with Spotify cover art, and a pixel equalizer reacting to the music" width="630">
+</p>
+
+It was designed for a vertical 1440×2560 monitor with a dark violet wallpaper, where it sits in the empty space between the character and the glowing circle. It works on any monitor and any wallpaper.
+
+<p align="center">
+  <img src="docs/img/vertical-monitor-small.png" alt="Full vertical monitor: the widget stack floating between the mascot's armor and the magic circle" width="360">
+  &nbsp;&nbsp;
+  <img src="docs/img/closeup.png" alt="Close-up of the clock, the now-playing card and the equalizer" width="480">
+</p>
+
+## What it does
+
+| Part | What you see | Refresh |
+|---|---|---|
+| **Clock** | `20:28:02` in chunky pixel type, 24-hour, with the seconds in red and the full date underneath | 1 s |
+| **Now playing** | Cover art, the source (`SPOTIFY`, `YOUTUBE`, …), the title and the artist. It dims when paused and hides when nothing plays | 1 s |
+| **Visualizer** | 40 columns of pixel blocks reacting to the PC's sound output, mirrored with the bass in the middle, peaking in red | ~30 fps |
+
+## Install
+
+1. Install [Rainmeter 4.5+](https://www.rainmeter.net/) (or `winget install Rainmeter.Rainmeter`).
+2. Download **`MascotClock_x.y.z.rmskin`** from the [latest release](../../releases/latest) and double-click it.
+   On first load the clock centers itself on your main screen and loads the other two parts under it.
+3. For the now-playing card, install [Python 3.10+](https://www.python.org/downloads/) and its Windows media bindings:
+   ```powershell
+   pip install -r "$env:USERPROFILE\Documents\Rainmeter\Skins\MascotClock\@Resources\NowPlaying\requirements.txt"
+   ```
+   If `pythonw.exe` isn't on your PATH, put its full path in `@Resources\Settings.inc` (`PythonW=`).
+
+To move a part, drag it. Rainmeter remembers where you leave it.
+
+## How it works
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="Architecture: Windows system clock, audio output and media session feed three bridges (time measures, the AudioLevel FFT plugin, the nowplaying.py bridge) which drive Clock.ini, Visualizer.ini and NowPlaying.ini" width="100%">
+</p>
+
+The suite is three independent Rainmeter skins that share one `@Resources` folder. Each skin has its own update rate: the clock ticks once a second, while the visualizer redraws about 30 times a second without making the clock redraw too.
+
+### Now playing: getting data out of Windows
+
+Windows already knows what's playing. That data powers the media flyout that appears when you press a volume key: the **Global System Media Transport Controls** (GSMTC) session API. Rainmeter can't read WinRT APIs on its own, so a small bridge does it:
+
+```mermaid
+sequenceDiagram
+    participant R as NowPlaying.ini
+    participant P as nowplaying.py (pythonw, hidden)
+    participant W as Windows media session
+    R->>P: RunCommand on load (single instance via mutex)
+    loop every second
+        P->>W: get sessions, pick the one that is playing
+        W-->>P: app id, title, artist, thumbnail stream
+        P->>P: new track? save cover to thumb0/thumb1.img (alternating)
+        P->>R: atomically replace np.txt with status|SOURCE|title|artist|thumb|
+        R->>R: WebParser (file://) → regex → meters
+    end
+    Note over P: exits on its own when Rainmeter closes
+```
+
+Details that matter:
+- **The cover file name alternates** between `thumb0` and `thumb1`, because Rainmeter caches images by path. A new file name forces the new cover to load.
+- **`np.txt` is written to a temp file and then renamed over the old one**, so the skin never reads a half-written line.
+- **Source detection:** the session's app id names the program. Spotify reports itself; browsers don't say which site is playing, so a browser source is labeled `YOUTUBE`, which is by far the common case.
+- **Why Python and not PowerShell?** Windows PowerShell 5.1 can read the track title through WinRT, but it can't project the thumbnail stream's interfaces, so the cover always came back empty. The Python `winrt` bindings handle it cleanly.
+
+### Visualizer: sound → pixel blocks
+
+Rainmeter's built-in **AudioLevel** plugin captures the default output device and runs an FFT (2048 samples, 40 Hz to 14 kHz) into 20 bands. Each band drives two mirrored columns of 8 blocks: a block lights up when `band × 8 > row`. Blocks are fully transparent at rest, so nothing shows when the PC is silent. The lower rows are violet, the next ones lavender, and the top row red.
+
+`Visualizer.ini` is about 1,000 lines of repeated shapes, so it's **generated**: edit `tools/gen_visualizer.py` and regenerate. CI fails if the two drift apart.
+
+### Design decisions
+
+- **The type comes from the art.** The wallpaper's strongest graphic element was a chunky pixel "2026". The clock uses the same idea: [Silkscreen](https://github.com/googlefonts/silkscreen), sized on its pixel grid so the edges stay crisp.
+- **One accent color.** Everything is violet and lavender except the red of the mascot's eyes, which marks what changes: the seconds, the source label and the peak blocks.
+- **No box.** The parts float on the wallpaper. Instead of a panel, a 1px shadow keeps the text readable on bright spots.
+- Earlier versions (thin system font, gradient digits, a glowing oval, rounded bars) were dropped after a design review. The [first release notes](docs/release-notes/v1.0.0.md) list them.
+
+## Configure
+
+| Setting | Where |
+|---|---|
+| Python path for the bridge | `@Resources\Settings.inc` → `PythonW` |
+| Re-run first-time placement | `@Resources\Settings.inc` → `FirstRun=1`, then refresh the clock |
+| Colors, font | `[Variables]` at the top of each `.ini` |
+| Visualizer size, bands, blocks, colors | `tools/gen_visualizer.py` (then regenerate) |
+
+## Project layout
+
+```
+Skins/MascotClock/
+├── Clock.ini                  # clock + first-run bootstrap
+├── NowPlaying/NowPlaying.ini  # cover, source, title, artist
+├── Visualizer/Visualizer.ini  # GENERATED by tools/gen_visualizer.py
+└── @Resources/
+    ├── Settings.inc           # shared settings
+    ├── Fonts/                 # Silkscreen (SIL OFL 1.1)
+    └── NowPlaying/            # nowplaying.py bridge + requirements.txt
+tools/
+├── gen_visualizer.py          # builds Visualizer.ini
+└── build_rmskin.py            # builds dist/MascotClock_<ver>.rmskin
+packaging/RMSKIN.ini           # installer manifest
+.github/workflows/             # check (PRs) + release (tags)
+```
+
+## Build & release
+
+```powershell
+python tools/build_rmskin.py 1.0.0     # → dist/MascotClock_1.0.0.rmskin
+```
+
+An `.rmskin` is a zip followed by a 16-byte footer: the zip length as a little-endian uint64, then `\0RMSKIN\0`. Releases are automated. Pushing a tag like `v1.1.0` runs `.github/workflows/release.yml`, which builds the package and publishes a GitHub release with it attached, using `docs/release-notes/<tag>.md` as the notes.
+
+## Contributing
+
+`main` is protected: no direct pushes, and changes land only through pull requests that the maintainer reviews and merges. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Code under the [MIT License](LICENSE). The Silkscreen font is under the SIL Open Font License 1.1 (`Skins/MascotClock/@Resources/Fonts/OFL.txt`).
