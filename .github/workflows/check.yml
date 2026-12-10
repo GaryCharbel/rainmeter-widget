@@ -1,0 +1,22 @@
+name: check
+
+# Runs on every pull request: the package must build and the generated skin must match its generator.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generated visualizer matches tools/gen_visualizer.py
+        run: |
+          python tools/gen_visualizer.py /tmp/Visualizer.ini
+          diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
+      - name: Package builds
+        run: python tools/build_rmskin.py 0.0.0-ci && python -c "import zipfile,glob; f=glob.glob('dist/*.rmskin')[0]; d=open(f,'rb').read(); assert d.endswith(b'\x00RMSKIN\x00'); print('ok', len(d))"

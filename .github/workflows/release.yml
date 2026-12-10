@@ -1,0 +1,51 @@
+name: release
+
+# Push a tag like v1.2.0 -> builds the .rmskin and publishes a GitHub release with it attached.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v1.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the generated visualizer is up to date
+        run: |
+          python tools/gen_visualizer.py /tmp/Visualizer.ini
+          diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
+
+      - name: Build .rmskin
+        id: build
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          python tools/build_rmskin.py "$TAG"
+          echo "file=$(ls dist/*.rmskin)" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.build.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.build.outputs.file }}" --clobber
+          else
+            gh release create "$TAG" "${{ steps.build.outputs.file }}" \
+              --title "MascotClock $TAG" --notes-file docs/release-notes/"$TAG".md
+          fi
