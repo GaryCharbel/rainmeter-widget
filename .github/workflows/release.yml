@@ -25,10 +25,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check the generated visualizer is up to date
+      - name: Check the generated skins are up to date
         run: |
           python tools/gen_visualizer.py /tmp/Visualizer.ini
           diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
+          python tools/gen_nowplaying.py /tmp/NowPlaying.ini
+          diff <(tr -d '\r' < /tmp/NowPlaying.ini) <(tr -d '\r' < Skins/MascotClock/NowPlaying/NowPlaying.ini)
 
       - name: Build .rmskin
         id: build

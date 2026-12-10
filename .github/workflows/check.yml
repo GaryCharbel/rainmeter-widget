@@ -14,11 +14,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Generated visualizer matches tools/gen_visualizer.py
+      - name: Generated skins match their generators
         run: |
           python tools/gen_visualizer.py /tmp/Visualizer.ini
           diff <(tr -d '\r' < /tmp/Visualizer.ini) <(tr -d '\r' < Skins/MascotClock/Visualizer/Visualizer.ini)
-      - name: Site detection tests
-        run: python tools/test_sites.py
+          python tools/gen_nowplaying.py /tmp/NowPlaying.ini
+          diff <(tr -d '\r' < /tmp/NowPlaying.ini) <(tr -d '\r' < Skins/MascotClock/NowPlaying/NowPlaying.ini)
+      - name: Unit tests
+        run: |
+          python tools/test_sites.py
+          python tools/test_npdata.py
       - name: Package builds
         run: python tools/build_rmskin.py 0.0.0-ci && python -c "import zipfile,glob; f=glob.glob('dist/*.rmskin')[0]; d=open(f,'rb').read(); assert d.endswith(b'\x00RMSKIN\x00'); print('ok', len(d))"
