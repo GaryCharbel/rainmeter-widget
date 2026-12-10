@@ -63,6 +63,35 @@ class FindSite(unittest.TestCase):
         self.assertIsNone(find_site("", self.windows))
 
 
+class ReviewRegressions(unittest.TestCase):
+    """Cases from the PR #3 review."""
+
+    def test_dash_inside_media_title_is_not_a_site(self):
+        t = "Artist - My Twitch setup - Some Blog - Google Chrome"
+        self.assertIsNone(find_site("Artist - My Twitch setup", [t]))
+        self.assertIsNone(site_from_window_title(t, "Artist - My Twitch setup"))
+
+    def test_dash_inside_media_title_on_youtube(self):
+        t = "Artist - My Twitch setup - YouTube - Google Chrome"
+        self.assertEqual(find_site("Artist - My Twitch setup", [t]), "YOUTUBE")
+
+    def test_netflix_tab_title_has_no_show_name(self):
+        self.assertEqual(find_site("Stranger Things", ["Netflix - Google Chrome"]), "NETFLIX")
+
+    def test_prime_video_colon_title(self):
+        self.assertEqual(find_site("The Boys", ["Prime Video: The Boys - Google Chrome"]), "PRIME VIDEO")
+
+    def test_two_player_pages_is_ambiguous(self):
+        self.assertIsNone(find_site("x y z", ["Netflix - Google Chrome", "Prime Video: Show - Google Chrome"]))
+
+    def test_short_title_matches_nothing(self):
+        self.assertIsNone(find_site("a", ["Watch later - YouTube - Google Chrome"]))
+
+    def test_twitch_matched_by_channel_name(self):
+        windows = ["Jynxzi - Twitch - Google Chrome"]
+        self.assertEqual(find_site("FUTBOL -> CHESS MATCH DAY", windows, artist="Jynxzi"), "TWITCH")
+
+
 class BrowserFor(unittest.TestCase):
     def test_ids(self):
         self.assertEqual(browser_for("Chrome"), ("chrome.exe", "CHROME"))
