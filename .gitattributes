@@ -1,0 +1,6 @@
+*.ini text eol=crlf
+*.inc text eol=crlf
+*.ttf binary
+*.png binary
+*.gif binary
+*.rmskin binary

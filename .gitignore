@@ -1,0 +1,6 @@
+dist/
+__pycache__/
+*.pyc
+# runtime output of the now-playing bridge
+Skins/MascotClock/@Resources/NowPlaying/np.txt*
+Skins/MascotClock/@Resources/NowPlaying/thumb*.img
